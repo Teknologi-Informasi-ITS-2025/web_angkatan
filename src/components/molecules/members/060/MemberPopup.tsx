@@ -20,6 +20,16 @@ type MemberPopupProps = {
 
 const noiseSvg = `data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.5'/%3E%3C/svg%3E`
 
+// shortcut: public countapi.mileshilliard.com counter (unauthenticated, may be blocked by adblockers), move to Supabase if backend changes are allowed
+const RICKROLL_API_BASE = 'https://countapi.mileshilliard.com/api/v1'
+const RICKROLL_KEY = 'web_angkatan_rickroll_count_060'
+
+const parseCount = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === '') return null
+  const num = Number(value)
+  return Number.isFinite(num) && num >= 0 ? num : null
+}
+
 const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   const [isClosing, setIsClosing] = useState(false)
   const closingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -90,21 +100,34 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   }, [])
 
   useEffect(() => {
-    fetch('https://countapi.mileshilliard.com/api/v1/get/web_angkatan_rickroll_count_060')
-      .then((res) => res.json())
+    if (!isOpen) return
+
+    const controller = new AbortController()
+    const loadFallback = () => {
+      const stored = parseCount(localStorage.getItem('rickrollCount'))
+      if (stored !== null) setRickrollCount(stored)
+    }
+
+    fetch(`${RICKROLL_API_BASE}/get/${RICKROLL_KEY}`, {
+      cache: 'no-store',
+      signal: controller.signal
+    })
+      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data.value !== undefined) {
-          setRickrollCount(data.value)
+        const value = parseCount(data?.value)
+        if (value !== null) {
+          setRickrollCount(value)
+          localStorage.setItem('rickrollCount', String(value))
         } else {
-          const stored = localStorage.getItem('rickrollCount')
-          setRickrollCount(stored ? parseInt(stored, 10) : 0)
+          loadFallback()
         }
       })
-      .catch(() => {
-        const stored = localStorage.getItem('rickrollCount')
-        setRickrollCount(stored ? parseInt(stored, 10) : 0)
+      .catch((err) => {
+        if (err?.name !== 'AbortError') loadFallback()
       })
-  }, [])
+
+    return () => controller.abort()
+  }, [isOpen])
 
   useEffect(() => {
     if (!isOpen) return
@@ -304,11 +327,25 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
         type="button"
         aria-label="Open YouTube"
         onClick={() => {
-          const newCount = rickrollCount + 1
-          setRickrollCount(newCount)
-          localStorage.setItem('rickrollCount', String(newCount))
-          fetch('https://countapi.mileshilliard.com/api/v1/hit/web_angkatan_rickroll_count_060').catch(() => {})
-          window.open('https://www.youtube.com/watch?v=Aq5WXmQQooo', '_blank')
+          setRickrollCount((prev) => {
+            const next = prev + 1
+            localStorage.setItem('rickrollCount', String(next))
+            return next
+          })
+          fetch(`${RICKROLL_API_BASE}/hit/${RICKROLL_KEY}`, {
+            cache: 'no-store',
+            keepalive: true
+          })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+              const value = parseCount(data?.value)
+              if (value !== null) {
+                setRickrollCount(value)
+                localStorage.setItem('rickrollCount', String(value))
+              }
+            })
+            .catch(() => {})
+          window.open('https://www.youtube.com/watch?v=Aq5WXmQQooo', '_blank', 'noopener,noreferrer')
         }}
         className="absolute inset-0 cursor-pointer"
       >
