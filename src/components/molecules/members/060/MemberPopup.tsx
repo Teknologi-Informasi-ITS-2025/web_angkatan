@@ -267,6 +267,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
 
     const TARGET_VOL = 0.3
     const CROSSFADE_MS = 800
+    const fadeIntervals: ReturnType<typeof setInterval>[] = []
 
     const fadeAudio = (from: HTMLAudioElement, to: HTMLAudioElement) => {
       const steps = 40
@@ -286,6 +287,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
           from.currentTime = 0
         }
       }, stepTime)
+      fadeIntervals.push(iv)
     }
 
     glitchAudio.play().catch(() => {})
@@ -303,6 +305,8 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
     }
 
     return () => {
+      fadeIntervals.forEach(clearInterval)
+      glitchAudio.onended = null
       glitchAudio.pause()
       glitchAudio.currentTime = 0
       bgA.pause()
@@ -733,36 +737,6 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
                 animation: 'vhs-tint-r-anim 0.06s steps(1) infinite'
               }}
             />
-            <div className="vhs-pixel-1 absolute h-3 w-3" style={{ background: '#ff0080', top: '8%', left: '18%' }} />
-            <div className="vhs-pixel-2 absolute h-2 w-2" style={{ background: '#00e5ff', top: '60%', left: '68%' }} />
-            <div
-              className="vhs-pixel-3 absolute h-4 w-4"
-              style={{ background: '#ff4040', bottom: '15%', left: '38%' }}
-            />
-            <div className="vhs-pixel-4 absolute h-3 w-2" style={{ background: '#00ff80', top: '38%', left: '12%' }} />
-            <div
-              className="vhs-pixel-5 absolute h-2 w-3"
-              style={{ background: '#ffaa00', bottom: '30%', right: '18%' }}
-            />
-            <div className="vhs-pixel-6 absolute h-2 w-2" style={{ background: '#ff00ff', top: '25%', left: '60%' }} />
-            <div
-              className="vhs-pixel-7 absolute h-3 w-3"
-              style={{ background: '#0080ff', bottom: '45%', left: '75%' }}
-            />
-            <div className="vhs-pixel-8 absolute h-4 w-2" style={{ background: '#ff6040', top: '50%', left: '30%' }} />
-            <div
-              className="vhs-pixel-9 absolute h-2 w-4"
-              style={{ background: '#40ff80', bottom: '10%', right: '30%' }}
-            />
-            <div className="vhs-pixel-10 absolute h-2 w-2" style={{ background: '#ffff00', top: '75%', left: '55%' }} />
-            <div
-              className="vhs-pixel-11 absolute h-2 w-3"
-              style={{ background: '#00ffff', top: '20%', right: '10%' }}
-            />
-            <div
-              className="vhs-pixel-12 absolute h-3 w-2"
-              style={{ background: '#ff2020', bottom: '25%', left: '10%' }}
-            />
             <div
               className="absolute top-3 left-3 font-mono text-[10px] tracking-wider"
               style={{
@@ -1146,6 +1120,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
 }
 .noise-layer {
   opacity: 0.35;
+  will-change: transform;
   animation: drift 8s linear infinite;
 }
 .group:hover .noise-layer {
@@ -1161,10 +1136,10 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
 .glitch-border {
   position: relative;
 }
-.group:hover .glitch-border {
+.glitch-border:hover {
   animation: widget-jitter 0.4s steps(1) infinite;
 }
-.group:hover .glitch-border::before {
+.glitch-border:hover::before {
   content: '';
   position: absolute;
   left: 0;
@@ -1176,7 +1151,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   z-index: 10;
   animation: tear-line 1.5s steps(1) infinite;
 }
-.group:hover .glitch-border::after {
+.glitch-border:hover::after {
   content: '';
   position: absolute;
   left: -3px;
@@ -1238,9 +1213,9 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   animation: img-flash 1.1s steps(1) infinite;
 }
 @keyframes drift {
-  0% { background-position: 0 0; }
-  50% { background-position: 10px -5px; }
-  100% { background-position: -5px 10px; }
+  0% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(6px, -4px, 0); }
+  100% { transform: translate3d(-4px, 6px, 0); }
 }
 @keyframes glitch-noise {
   0%   { transform: translate(0); }
@@ -1327,8 +1302,8 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   100% { opacity: 0; transform: translateX(0); }
 }
 @keyframes scanline-roll {
-  0% { background-position: 0 0; }
-  100% { background-position: 0 4px; }
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, 4px, 0); }
 }
 .crt-line {
   animation: crt-expand 1.2s cubic-bezier(0.23, 1, 0.32, 1) forwards;
@@ -1676,6 +1651,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   inset: 0;
   background: inherit;
   opacity: 0.7;
+  pointer-events: none;
   animation: icon-glitch-r 0.3s steps(1) infinite;
   mix-blend-mode: screen;
 }
@@ -1685,6 +1661,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   inset: 0;
   background: inherit;
   opacity: 0.7;
+  pointer-events: none;
   animation: icon-glitch-b 0.3s steps(1) infinite;
   mix-blend-mode: screen;
 }
@@ -1710,17 +1687,13 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   100% { transform: translate(2px, 0); clip-path: inset(40% 0 0 0); }
 }
 @keyframes glitch-swap {
-  0%   { opacity: 1; }
-  10%  { opacity: 1; transform: translate(-3px, 2px) skewX(2deg); }
-  20%  { opacity: 0.8; transform: translate(4px, -1px) skewX(-3deg); }
-  30%  { opacity: 1; transform: translate(-2px, 3px) skewX(1deg); }
-  40%  { opacity: 0.7; transform: translate(3px, -2px) skewX(-2deg); }
-  50%  { opacity: 1; transform: translate(-1px, 1px) skewX(3deg); }
-  60%  { opacity: 0.9; transform: translate(2px, -3px) skewX(-1deg); }
-  70%  { opacity: 1; transform: translate(-4px, 2px) skewX(2deg); }
-  80%  { opacity: 0.6; transform: translate(1px, -1px) skewX(-3deg); }
-  90%  { opacity: 1; transform: translate(-2px, 3px) skewX(1deg); }
-  100% { opacity: 0; transform: translate(0); }
+  0%   { opacity: 1; clip-path: inset(0 0 0 0); filter: hue-rotate(0deg) contrast(1.4); }
+  15%  { opacity: 1; transform: translate3d(-6px, 2px, 0) skewX(3deg); clip-path: inset(12% 0 58% 0); filter: hue-rotate(45deg) contrast(1.8); }
+  30%  { opacity: 0.9; transform: translate3d(8px, -2px, 0) skewX(-4deg); clip-path: inset(45% 0 18% 0); filter: hue-rotate(-60deg) saturate(2); }
+  50%  { opacity: 1; transform: translate3d(-4px, 1px, 0) skewX(2deg); clip-path: inset(0 0 0 0); filter: invert(0.15) contrast(1.6); }
+  70%  { opacity: 0.85; transform: translate3d(5px, -3px, 0) skewX(-3deg); clip-path: inset(65% 0 8% 0); filter: hue-rotate(90deg); }
+  85%  { opacity: 0.7; transform: translate3d(-3px, 2px, 0) skewX(1deg); clip-path: inset(20% 0 40% 0); }
+  100% { opacity: 0; transform: translate3d(0, 0, 0); clip-path: inset(0 0 0 0); filter: none; }
 }`}</style>
     </div>,
     document.body
