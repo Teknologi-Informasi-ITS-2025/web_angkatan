@@ -9,7 +9,7 @@ import Star from '@/components/atoms/icon/StarMember'
 import CloudAtas from '@/assets/images/members/cloud-atas.svg'
 import CloudBawah from '@/assets/images/members/cloud-bawah.svg'
 import CloudTengah from '@/assets/images/members/cloud-tengah.svg'
-import MemberBg from '@/assets/images/members/member-bg.png'
+import MemberBg from '@/assets/images/members/member-bg.webp'
 
 const CLOUD_GAP_VH = 300
 const EDGE_OFFSET_VH = 1
@@ -125,6 +125,10 @@ const MemberListShell = ({ children }: MemberListShellProps) => {
         aria-hidden="true"
       />
       <div
+        className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(180deg,rgba(11,30,56,0.62)_0%,rgba(11,30,56,0.52)_22%,rgba(11,30,56,0.58)_100%)]"
+        aria-hidden="true"
+      />
+      <div
         className="from-blue-cs-40 pointer-events-none absolute top-0 left-0 z-4 h-[17vh] w-full bg-linear-to-b to-transparent md:h-[50vh] lg:h-[30vh]"
         aria-hidden="true"
       />
@@ -170,8 +174,8 @@ const MemberListShell = ({ children }: MemberListShellProps) => {
         <div className="relative w-full">
           <Image src={CloudBawah} alt="cloud bawah" aria-hidden="true" className="w-full opacity-40" />
 
-          <Star className="absolute top-[50%] left-24" />
-          <Star className="absolute top-[20%] right-24" />
+          <Star className="absolute top-[50%] left-24 hidden lg:block" />
+          <Star className="absolute top-[20%] right-24 w-20 md:w-32" />
         </div>
       </div>
 

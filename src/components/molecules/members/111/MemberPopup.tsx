@@ -47,7 +47,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center overflow-hidden px-4"
+      className="fixed inset-0 z-[100] flex items-start justify-center overflow-hidden px-4 py-[5dvh]"
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
     >
@@ -74,7 +74,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
       />
 
       {/* Popup Utama */}
-      <div className="relative z-10 h-[100dvh] max-h-[100dvh] w-full max-w-[720px] overflow-y-auto overscroll-contain rounded-2xl border border-white/20 shadow-xl">
+      <div className="relative z-10 max-h-[90dvh] w-full max-w-[720px] overflow-y-auto overscroll-contain rounded-2xl border border-white/20 shadow-xl">
         <div className="min-h-full rounded-2xl">
           <div className="relative">
             {/* Background Video */}
@@ -170,18 +170,18 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
                         <div className="flex items-center gap-3 mb-3">
                           <span className="text-3xl">0_0</span>
                           <div className="flex-1">
-                            <p className="text-xs font-bold uppercase tracking-wide text-emerald-300">HOKII</p>
+                            <p className="text-xs font-bold uppercase tracking-wide text-emerald-300">SELAMATT</p>
                             <h3 className="text-lg sm:text-xl font-black text-emerald-100 leading-tight">BTW UDAH IMO BELUM!</h3>
                           </div>
                         </div>
                         
                         {/* Foto Wajah Melet (imo.png) */}
-                        <div className="relative flex-1 w-full overflow-hidden rounded-xl border border-emerald-500/30">
+                        <div className="relative flex-1 w-full overflow-hidden rounded-xl border border-emerald-500/30 bg-black/40">
                           <Image 
                             src={FaceImage} 
                             alt="Faro imo" 
                             fill
-                            className="object-cover object-center"
+                            className="object-contain object-center"
                           />
                         </div>
                         
