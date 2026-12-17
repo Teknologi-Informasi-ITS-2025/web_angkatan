@@ -30,6 +30,23 @@ const parseCount = (value: unknown): number | null => {
   return Number.isFinite(num) && num >= 0 ? num : null
 }
 
+const FINAL_TEXTS = {
+  name: 'Husam Danish',
+  nrp: '5027251060',
+  hobiTitle: 'Hobi',
+  funFactTitle: 'Fun Fact',
+  laguTitle: 'Lagu Favorit',
+  hobi1: 'Ricing linux',
+  hobi2: 'Baca (mostly novel & komik)',
+  hobi3: 'Olahraga (jogging, cycling, basket)',
+  hobi4: 'Main game (mostly MLBB, but sometimes random indie game)',
+  funFact: 'Sejauh ini bolak-balik surabaya-bali (mudik) selalu motoran',
+  arch: 'Arch',
+  lagu: 'Laskar Pelangi'
+} as const
+
+type TypingField = 'hobi2' | 'hobi3' | 'hobi4' | 'funFact' | 'lagu' | null
+
 const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   const [isClosing, setIsClosing] = useState(false)
   const closingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -59,6 +76,55 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   const [archText, setArchText] = useState('')
   const [laguText, setLaguText] = useState('')
   const [showVhsOverlay, setShowVhsOverlay] = useState(true)
+  const [isBooting, setIsBooting] = useState(false)
+  const [activeField, setActiveField] = useState<TypingField>(null)
+  const [isMuted, setIsMuted] = useState(false)
+  const isMutedRef = useRef(false)
+  const revealTimersRef = useRef<ReturnType<typeof setTimeout>[]>([])
+  const revealIntervalsRef = useRef<ReturnType<typeof setInterval>[]>([])
+
+  const applyFinalTexts = useCallback(() => {
+    setNameText(FINAL_TEXTS.name)
+    setNrpText(FINAL_TEXTS.nrp)
+    setHobiTitle(FINAL_TEXTS.hobiTitle)
+    setFunFactTitle(FINAL_TEXTS.funFactTitle)
+    setLaguTitle(FINAL_TEXTS.laguTitle)
+    setHobi1Text(FINAL_TEXTS.hobi1)
+    setHobi2Text(FINAL_TEXTS.hobi2)
+    setHobi3Text(FINAL_TEXTS.hobi3)
+    setHobi4Text(FINAL_TEXTS.hobi4)
+    setFunFactText(FINAL_TEXTS.funFact)
+    setArchText(FINAL_TEXTS.arch)
+    setLaguText(FINAL_TEXTS.lagu)
+    setActiveField(null)
+    setShowVhsOverlay(false)
+    setIsBooting(false)
+  }, [])
+
+  const skipIntro = useCallback(() => {
+    revealTimersRef.current.forEach(clearTimeout)
+    revealIntervalsRef.current.forEach(clearInterval)
+    revealTimersRef.current = []
+    revealIntervalsRef.current = []
+    try {
+      if (typingAudioRef.current) {
+        typingAudioRef.current.pause()
+        typingAudioRef.current.currentTime = 0
+      }
+    } catch {}
+    applyFinalTexts()
+  }, [applyFinalTexts])
+
+  const toggleMute = useCallback(() => {
+    setIsMuted((prev) => {
+      const next = !prev
+      isMutedRef.current = next
+      ;[glitchAudioRef, bgAudioARef, bgAudioBRef, typingAudioRef].forEach((ref) => {
+        if (ref.current) ref.current.muted = next
+      })
+      return next
+    })
+  }, [])
 
   const handleClose = useCallback(() => {
     if (isClosingRef.current) return
@@ -79,6 +145,12 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         handleClose()
+      } else if (event.key === ' ' && isBooting) {
+        const tag = (event.target as HTMLElement | null)?.tagName
+        if (tag !== 'BUTTON' && tag !== 'A' && tag !== 'INPUT') {
+          event.preventDefault()
+          skipIntro()
+        }
       }
     }
 
@@ -89,7 +161,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
       document.body.style.overflow = ''
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isOpen, handleClose])
+  }, [isOpen, handleClose, isBooting, skipIntro])
 
   useEffect(() => {
     return () => {
@@ -132,12 +204,26 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   useEffect(() => {
     if (!isOpen) return
 
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      applyFinalTexts()
+      return
+    }
+
     const timers: ReturnType<typeof setTimeout>[] = []
     const intervals: ReturnType<typeof setInterval>[] = []
+    revealTimersRef.current = timers
+    revealIntervalsRef.current = intervals
 
-    const typeWriter = (target: string, setter: (v: string) => void, delay: number, speed = 45) => {
+    const typeWriter = (
+      target: string,
+      setter: (v: string) => void,
+      delay: number,
+      speed: number,
+      field: TypingField
+    ) => {
       timers.push(
         setTimeout(() => {
+          setActiveField(field)
           let i = 0
           const iv = setInterval(() => {
             i++
@@ -153,7 +239,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
       )
     }
 
-    const scrambleReveal = (target: string, setter: (v: string) => void, delay: number, totalFrames = 20) => {
+    const scrambleReveal = (target: string, setter: (v: string) => void, delay: number, totalFrames = 10) => {
       timers.push(
         setTimeout(() => {
           let frame = 0
@@ -171,7 +257,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
               text += i < revealed ? target[i] : scrambleChar()
             }
             setter(text)
-          }, 50)
+          }, 35)
           intervals.push(iv)
         }, delay)
       )
@@ -183,31 +269,37 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
       return s
     }
 
-    setNameText(genScramble(11))
-    setNrpText(genScramble(10))
-    setHobi1Text(genScramble(12))
-    setHobi2Text(genScramble(26))
-    setHobi3Text(genScramble(36))
-    setHobi4Text(genScramble(52))
-    setFunFactText(genScramble(60))
-    setArchText(genScramble(4))
-    setLaguText(genScramble(15))
-    setHobiTitle(genScramble(4))
-    setFunFactTitle(genScramble(8))
-    setLaguTitle(genScramble(12))
+    setIsBooting(true)
+    setShowVhsOverlay(true)
+    setActiveField(null)
 
-    scrambleReveal('Husam Danish', setNameText, 3500)
-    scrambleReveal('5027251060', setNrpText, 3900)
-    scrambleReveal('Hobi', setHobiTitle, 4200, 10)
-    scrambleReveal('Ricing linux', setHobi1Text, 4400)
-    typeWriter('Baca (mostly novel & komik)', setHobi2Text, 5400)
-    typeWriter('Olahraga (jogging, cycling, basket)', setHobi3Text, 6570)
-    typeWriter('Main game (mostly MLBB, but sometimes random indie game)', setHobi4Text, 8190)
-    scrambleReveal('Fun Fact', setFunFactTitle, 9800, 10)
-    typeWriter('Sejauh ini bolak-balik surabaya-bali (mudik) selalu motoran', setFunFactText, 10620, 30)
-    scrambleReveal('Arch', setArchText, 12400, 15)
-    scrambleReveal('Lagu Favorit', setLaguTitle, 12800, 10)
-    typeWriter('Laskar Pelangi', setLaguText, 13200)
+    setNameText(genScramble(FINAL_TEXTS.name.length))
+    setNrpText(genScramble(FINAL_TEXTS.nrp.length))
+    setHobi1Text(genScramble(FINAL_TEXTS.hobi1.length))
+    setHobi2Text(genScramble(22))
+    setHobi3Text(genScramble(28))
+    setHobi4Text(genScramble(36))
+    setFunFactText(genScramble(40))
+    setArchText(genScramble(FINAL_TEXTS.arch.length))
+    setLaguText(genScramble(FINAL_TEXTS.lagu.length))
+    setHobiTitle(genScramble(FINAL_TEXTS.hobiTitle.length))
+    setFunFactTitle(genScramble(FINAL_TEXTS.funFactTitle.length))
+    setLaguTitle(genScramble(FINAL_TEXTS.laguTitle.length))
+
+    timers.push(setTimeout(() => setShowVhsOverlay(false), 1500))
+
+    scrambleReveal(FINAL_TEXTS.name, setNameText, 1200, 12)
+    scrambleReveal(FINAL_TEXTS.nrp, setNrpText, 1400, 10)
+    scrambleReveal(FINAL_TEXTS.hobiTitle, setHobiTitle, 1550, 8)
+    scrambleReveal(FINAL_TEXTS.hobi1, setHobi1Text, 1650, 10)
+    typeWriter(FINAL_TEXTS.hobi2, setHobi2Text, 1800, 20, 'hobi2')
+    typeWriter(FINAL_TEXTS.hobi3, setHobi3Text, 2200, 18, 'hobi3')
+    typeWriter(FINAL_TEXTS.hobi4, setHobi4Text, 2650, 15, 'hobi4')
+    scrambleReveal(FINAL_TEXTS.funFactTitle, setFunFactTitle, 2100, 8)
+    typeWriter(FINAL_TEXTS.funFact, setFunFactText, 2350, 18, 'funFact')
+    scrambleReveal(FINAL_TEXTS.arch, setArchText, 3300, 10)
+    scrambleReveal(FINAL_TEXTS.laguTitle, setLaguTitle, 3400, 8)
+    typeWriter(FINAL_TEXTS.lagu, setLaguText, 3600, 28, 'lagu')
 
     const typingAudio = new Audio()
     typingAudio.preload = 'auto'
@@ -215,24 +307,29 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
     typingAudioRef.current = typingAudio
     typingAudio.loop = true
     typingAudio.volume = 0.25
+    typingAudio.muted = isMutedRef.current
     typingAudio.currentTime = 0
     timers.push(
       setTimeout(() => {
         typingAudio.play().catch(() => {})
-      }, 3400)
+      }, 1150)
     )
     timers.push(
       setTimeout(() => {
+        setActiveField(null)
+        setIsBooting(false)
         try {
           typingAudio.pause()
           typingAudio.currentTime = 0
         } catch {}
-      }, 14500)
+      }, 4150)
     )
 
     return () => {
       timers.forEach(clearTimeout)
       intervals.forEach(clearInterval)
+      revealTimersRef.current = []
+      revealIntervalsRef.current = []
       try {
         if (typingAudioRef.current) {
           typingAudioRef.current.pause()
@@ -241,20 +338,14 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
         }
       } catch {}
     }
-  }, [isOpen])
-
-  useEffect(() => {
-    if (!isOpen) return
-    setShowVhsOverlay(true)
-    const timer = setTimeout(() => setShowVhsOverlay(false), 3500)
-    return () => clearTimeout(timer)
-  }, [isOpen])
+  }, [isOpen, applyFinalTexts])
 
   useEffect(() => {
     if (!isOpen) return
     const glitchAudio = new Audio('/assets/members/060/mixkit-tech-weird-glitch-2685.mp3')
     glitchAudioRef.current = glitchAudio
     glitchAudio.volume = 0.5
+    glitchAudio.muted = isMutedRef.current
 
     const bgSrc = '/assets/members/060/mixkit-radio-waves-glitch-white-noise-1041.mp3'
     const bgA = new Audio(bgSrc)
@@ -263,6 +354,8 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
     bgAudioBRef.current = bgB
     bgA.volume = 0
     bgB.volume = 0
+    bgA.muted = isMutedRef.current
+    bgB.muted = isMutedRef.current
     bgActiveRef.current = 'A'
 
     const TARGET_VOL = 0.3
@@ -815,26 +908,53 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
           }}
         />
 
-        <button
-          type="button"
-          aria-label="Close member detail"
-          onClick={handleClose}
-          className="absolute top-4 right-4 z-10 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2 text-lg leading-none font-bold transition-all"
-          style={{ borderColor: '#00e5ff', color: '#00e5ff', backgroundColor: '#0a1628' }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = '#00e5ff'
-            e.currentTarget.style.color = '#0a1628'
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = '#0a1628'
-            e.currentTarget.style.color = '#00e5ff'
-          }}
-        >
-          ✕
-        </button>
+        <div className="absolute top-4 right-4 z-[55] flex items-center gap-2">
+          {isBooting && (
+            <button
+              type="button"
+              aria-label="Skip boot animation"
+              onClick={skipIntro}
+              className="cursor-pointer rounded-md border px-2.5 py-1.5 text-[11px] font-bold tracking-wider transition-colors hover:bg-[#00e5ff] hover:text-[#0a1628]"
+              style={{ borderColor: '#00e5ff', color: '#00e5ff', backgroundColor: 'rgba(10,22,40,0.9)' }}
+            >
+              [SKIP]
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
+            aria-pressed={isMuted}
+            onClick={toggleMute}
+            className="cursor-pointer rounded-md border px-2.5 py-1.5 text-[11px] font-bold tracking-wider transition-colors hover:bg-[#00e5ff] hover:text-[#0a1628]"
+            style={{
+              borderColor: isMuted ? '#7ab8c8' : '#00e5ff',
+              color: isMuted ? '#7ab8c8' : '#00e5ff',
+              backgroundColor: 'rgba(10,22,40,0.9)'
+            }}
+          >
+            {isMuted ? '[SFX: OFF]' : '[SFX: ON]'}
+          </button>
+          <button
+            type="button"
+            aria-label="Close member detail"
+            onClick={handleClose}
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2 text-lg leading-none font-bold transition-all"
+            style={{ borderColor: '#00e5ff', color: '#00e5ff', backgroundColor: '#0a1628' }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = '#00e5ff'
+              e.currentTarget.style.color = '#0a1628'
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = '#0a1628'
+              e.currentTarget.style.color = '#00e5ff'
+            }}
+          >
+            ✕
+          </button>
+        </div>
 
         <div
-          className="image-glitch relative mb-5 cursor-pointer overflow-hidden rounded-2xl border-2"
+          className="group/img image-glitch relative mb-5 cursor-pointer overflow-hidden rounded-2xl border-2"
           style={{ borderColor: '#0099ff' }}
           onClick={() => {
             if (imageTransitioning) return
@@ -845,6 +965,16 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
             }, 400)
           }}
         >
+          <div
+            className="pointer-events-none absolute bottom-3 right-3 z-[8] rounded border px-2 py-0.5 text-[10px] font-bold tracking-wider opacity-0 transition-opacity duration-200 group-hover/img:opacity-100"
+            style={{
+              borderColor: 'rgba(0,229,255,0.7)',
+              color: '#00e5ff',
+              backgroundColor: 'rgba(10,22,40,0.85)'
+            }}
+          >
+            {imageFlipped ? '[SIGNAL: NAVI // CLICK]' : '[CLICK // SWITCH SIGNAL]'}
+          </div>
           <div
             className="relative w-full transition-none"
             style={{
@@ -1023,9 +1153,18 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
                   <b>{hobi1Text}</b>
                 </a>
               </li>
-              <li>{hobi2Text}</li>
-              <li>{hobi3Text}</li>
-              <li>{hobi4Text}</li>
+              <li>
+                {hobi2Text}
+                {activeField === 'hobi2' && <span className="terminal-cursor">█</span>}
+              </li>
+              <li>
+                {hobi3Text}
+                {activeField === 'hobi3' && <span className="terminal-cursor">█</span>}
+              </li>
+              <li>
+                {hobi4Text}
+                {activeField === 'hobi4' && <span className="terminal-cursor">█</span>}
+              </li>
             </ul>
           </div>
           <div
@@ -1046,6 +1185,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
             </p>
             <p className="mt-2" style={{ color: '#c8f0f8' }}>
               {funFactText}
+              {activeField === 'funFact' && <span className="terminal-cursor">█</span>}
               <br />
               <br />I use{' '}
               <a
@@ -1083,6 +1223,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
           </p>
           <p className="my-2 text-sm font-semibold" style={{ color: '#c8f0f8' }}>
             {laguText}
+            {activeField === 'lagu' && <span className="terminal-cursor">█</span>}
           </p>
 
           {/* UBAH URL SPOTIFY KAMU DENGAN LAGU FAVORIT MU */}
@@ -1309,7 +1450,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   animation: crt-expand 1.2s cubic-bezier(0.23, 1, 0.32, 1) forwards;
 }
 .crt-blackout {
-  animation: crt-fade 3s ease-out forwards;
+  animation: crt-fade 1.5s ease-out forwards;
 }
 @keyframes crt-expand {
   0%   { transform: scaleY(0.005); opacity: 1; }
@@ -1341,7 +1482,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   100% { transform: scaleY(0) scaleX(0); opacity: 0; }
 }
 .vhs-overlay {
-  animation: vhs-flicker 2.5s steps(1) forwards;
+  animation: vhs-flicker 1.5s steps(1) forwards;
 }
 @keyframes vhs-flicker {
   0%  { opacity: 1; }
@@ -1694,6 +1835,22 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   70%  { opacity: 0.85; transform: translate3d(5px, -3px, 0) skewX(-3deg); clip-path: inset(65% 0 8% 0); filter: hue-rotate(90deg); }
   85%  { opacity: 0.7; transform: translate3d(-3px, 2px, 0) skewX(1deg); clip-path: inset(20% 0 40% 0); }
   100% { opacity: 0; transform: translate3d(0, 0, 0); clip-path: inset(0 0 0 0); filter: none; }
+}
+.terminal-cursor {
+  display: inline-block;
+  margin-left: 2px;
+  color: #00e5ff;
+  animation: cursor-blink 0.6s steps(1) infinite;
+}
+@keyframes cursor-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vhs-overlay, .crt-line, .crt-blackout { display: none !important; }
+  .noise-layer, .glitch-text, .glitch-border, .glitch-border::before, .glitch-border::after, .image-glitch::before, .image-glitch::after, .icon-glitch, .terminal-cursor {
+    animation: none !important;
+  }
 }`}</style>
     </div>,
     document.body
