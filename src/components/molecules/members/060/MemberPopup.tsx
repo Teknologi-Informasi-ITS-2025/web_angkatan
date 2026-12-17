@@ -11,7 +11,7 @@ import Instagram from '@/components/atoms/button/InstagramButtonLink'
 import LinkedInButtonLink from '@/components/atoms/button/LinkedInButtonLink'
 import SpotifyEmbed from '@/components/molecules/SpotifyEmbed'
 
-import ProfileImage from './image.png'
+import ProfileImage from './image.webp'
 
 type MemberPopupProps = {
   isOpen: boolean
@@ -45,7 +45,51 @@ const FINAL_TEXTS = {
   lagu: 'Laskar Pelangi'
 } as const
 
+type TextKey = keyof typeof FINAL_TEXTS
+type RevealTexts = Record<TextKey, string>
 type TypingField = 'hobi2' | 'hobi3' | 'hobi4' | 'funFact' | 'lagu' | null
+
+const SCRAMBLE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*<>{}[]'
+const scrambleChar = () => SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)]
+const genScramble = (len: number) => {
+  let s = ''
+  for (let i = 0; i < len; i++) s += scrambleChar()
+  return s
+}
+
+type FieldSchedule =
+  | { key: TextKey; mode: 'scramble'; start: number; duration: number; initialLen: number }
+  | { key: Exclude<TypingField, null>; mode: 'type'; start: number; speed: number; initialLen: number }
+
+const BOOT_SCHEDULE: FieldSchedule[] = [
+  { key: 'name', mode: 'scramble', start: 1200, duration: 420, initialLen: FINAL_TEXTS.name.length },
+  { key: 'nrp', mode: 'scramble', start: 1400, duration: 350, initialLen: FINAL_TEXTS.nrp.length },
+  { key: 'hobiTitle', mode: 'scramble', start: 1550, duration: 280, initialLen: FINAL_TEXTS.hobiTitle.length },
+  { key: 'hobi1', mode: 'scramble', start: 1650, duration: 350, initialLen: FINAL_TEXTS.hobi1.length },
+  { key: 'hobi2', mode: 'type', start: 1800, speed: 20, initialLen: 22 },
+  { key: 'funFactTitle', mode: 'scramble', start: 2100, duration: 280, initialLen: FINAL_TEXTS.funFactTitle.length },
+  { key: 'hobi3', mode: 'type', start: 2200, speed: 18, initialLen: 28 },
+  { key: 'funFact', mode: 'type', start: 2350, speed: 18, initialLen: 40 },
+  { key: 'hobi4', mode: 'type', start: 2650, speed: 15, initialLen: 36 },
+  { key: 'arch', mode: 'scramble', start: 3300, duration: 350, initialLen: FINAL_TEXTS.arch.length },
+  { key: 'laguTitle', mode: 'scramble', start: 3400, duration: 280, initialLen: FINAL_TEXTS.laguTitle.length },
+  { key: 'lagu', mode: 'type', start: 3600, speed: 28, initialLen: FINAL_TEXTS.lagu.length }
+]
+
+const EMPTY_TEXTS: RevealTexts = {
+  name: '',
+  nrp: '',
+  hobiTitle: '',
+  funFactTitle: '',
+  laguTitle: '',
+  hobi1: '',
+  hobi2: '',
+  hobi3: '',
+  hobi4: '',
+  funFact: '',
+  arch: '',
+  lagu: ''
+}
 
 const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   const [isClosing, setIsClosing] = useState(false)
@@ -60,42 +104,17 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
   const bgActiveRef = useRef<'A' | 'B'>('A')
   const typingAudioRef = useRef<HTMLAudioElement | null>(null)
 
-  const SCRAMBLE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*<>{}[]'
-  const scrambleChar = () => SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)]
-
-  const [nameText, setNameText] = useState('')
-  const [nrpText, setNrpText] = useState('')
-  const [hobiTitle, setHobiTitle] = useState('')
-  const [funFactTitle, setFunFactTitle] = useState('')
-  const [laguTitle, setLaguTitle] = useState('')
-  const [hobi1Text, setHobi1Text] = useState('')
-  const [hobi2Text, setHobi2Text] = useState('')
-  const [hobi3Text, setHobi3Text] = useState('')
-  const [hobi4Text, setHobi4Text] = useState('')
-  const [funFactText, setFunFactText] = useState('')
-  const [archText, setArchText] = useState('')
-  const [laguText, setLaguText] = useState('')
+  const [texts, setTexts] = useState<RevealTexts>(EMPTY_TEXTS)
   const [showVhsOverlay, setShowVhsOverlay] = useState(true)
   const [isBooting, setIsBooting] = useState(false)
   const [activeField, setActiveField] = useState<TypingField>(null)
   const [isMuted, setIsMuted] = useState(false)
   const isMutedRef = useRef(false)
   const revealTimersRef = useRef<ReturnType<typeof setTimeout>[]>([])
-  const revealIntervalsRef = useRef<ReturnType<typeof setInterval>[]>([])
+  const revealIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const applyFinalTexts = useCallback(() => {
-    setNameText(FINAL_TEXTS.name)
-    setNrpText(FINAL_TEXTS.nrp)
-    setHobiTitle(FINAL_TEXTS.hobiTitle)
-    setFunFactTitle(FINAL_TEXTS.funFactTitle)
-    setLaguTitle(FINAL_TEXTS.laguTitle)
-    setHobi1Text(FINAL_TEXTS.hobi1)
-    setHobi2Text(FINAL_TEXTS.hobi2)
-    setHobi3Text(FINAL_TEXTS.hobi3)
-    setHobi4Text(FINAL_TEXTS.hobi4)
-    setFunFactText(FINAL_TEXTS.funFact)
-    setArchText(FINAL_TEXTS.arch)
-    setLaguText(FINAL_TEXTS.lagu)
+    setTexts({ ...FINAL_TEXTS })
     setActiveField(null)
     setShowVhsOverlay(false)
     setIsBooting(false)
@@ -103,9 +122,11 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
 
   const skipIntro = useCallback(() => {
     revealTimersRef.current.forEach(clearTimeout)
-    revealIntervalsRef.current.forEach(clearInterval)
     revealTimersRef.current = []
-    revealIntervalsRef.current = []
+    if (revealIntervalRef.current) {
+      clearInterval(revealIntervalRef.current)
+      revealIntervalRef.current = null
+    }
     try {
       if (typingAudioRef.current) {
         typingAudioRef.current.pause()
@@ -210,96 +231,19 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
     }
 
     const timers: ReturnType<typeof setTimeout>[] = []
-    const intervals: ReturnType<typeof setInterval>[] = []
     revealTimersRef.current = timers
-    revealIntervalsRef.current = intervals
 
-    const typeWriter = (
-      target: string,
-      setter: (v: string) => void,
-      delay: number,
-      speed: number,
-      field: TypingField
-    ) => {
-      timers.push(
-        setTimeout(() => {
-          setActiveField(field)
-          let i = 0
-          const iv = setInterval(() => {
-            i++
-            if (i >= target.length) {
-              setter(target)
-              clearInterval(iv)
-              return
-            }
-            setter(target.slice(0, i))
-          }, speed)
-          intervals.push(iv)
-        }, delay)
-      )
-    }
-
-    const scrambleReveal = (target: string, setter: (v: string) => void, delay: number, totalFrames = 10) => {
-      timers.push(
-        setTimeout(() => {
-          let frame = 0
-          const iv = setInterval(() => {
-            frame++
-            if (frame >= totalFrames) {
-              setter(target)
-              clearInterval(iv)
-              return
-            }
-            const progress = frame / totalFrames
-            const revealed = Math.floor(progress * target.length)
-            let text = ''
-            for (let i = 0; i < target.length; i++) {
-              text += i < revealed ? target[i] : scrambleChar()
-            }
-            setter(text)
-          }, 35)
-          intervals.push(iv)
-        }, delay)
-      )
-    }
-
-    const genScramble = (len: number) => {
-      let s = ''
-      for (let i = 0; i < len; i++) s += scrambleChar()
-      return s
+    const initialTexts = {} as RevealTexts
+    for (const item of BOOT_SCHEDULE) {
+      initialTexts[item.key] = genScramble(item.initialLen)
     }
 
     setIsBooting(true)
     setShowVhsOverlay(true)
     setActiveField(null)
-
-    setNameText(genScramble(FINAL_TEXTS.name.length))
-    setNrpText(genScramble(FINAL_TEXTS.nrp.length))
-    setHobi1Text(genScramble(FINAL_TEXTS.hobi1.length))
-    setHobi2Text(genScramble(22))
-    setHobi3Text(genScramble(28))
-    setHobi4Text(genScramble(36))
-    setFunFactText(genScramble(40))
-    setArchText(genScramble(FINAL_TEXTS.arch.length))
-    setLaguText(genScramble(FINAL_TEXTS.lagu.length))
-    setHobiTitle(genScramble(FINAL_TEXTS.hobiTitle.length))
-    setFunFactTitle(genScramble(FINAL_TEXTS.funFactTitle.length))
-    setLaguTitle(genScramble(FINAL_TEXTS.laguTitle.length))
+    setTexts(initialTexts)
 
     timers.push(setTimeout(() => setShowVhsOverlay(false), 1500))
-
-    scrambleReveal(FINAL_TEXTS.name, setNameText, 1200, 12)
-    scrambleReveal(FINAL_TEXTS.nrp, setNrpText, 1400, 10)
-    scrambleReveal(FINAL_TEXTS.hobiTitle, setHobiTitle, 1550, 8)
-    scrambleReveal(FINAL_TEXTS.hobi1, setHobi1Text, 1650, 10)
-    typeWriter(FINAL_TEXTS.hobi2, setHobi2Text, 1800, 20, 'hobi2')
-    typeWriter(FINAL_TEXTS.hobi3, setHobi3Text, 2200, 18, 'hobi3')
-    typeWriter(FINAL_TEXTS.hobi4, setHobi4Text, 2650, 15, 'hobi4')
-    scrambleReveal(FINAL_TEXTS.funFactTitle, setFunFactTitle, 2100, 8)
-    typeWriter(FINAL_TEXTS.funFact, setFunFactText, 2350, 18, 'funFact')
-    scrambleReveal(FINAL_TEXTS.arch, setArchText, 3300, 10)
-    scrambleReveal(FINAL_TEXTS.laguTitle, setLaguTitle, 3400, 8)
-    typeWriter(FINAL_TEXTS.lagu, setLaguText, 3600, 28, 'lagu')
 
     const typingAudio = new Audio()
     typingAudio.preload = 'auto'
@@ -314,22 +258,64 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
         typingAudio.play().catch(() => {})
       }, 1150)
     )
-    timers.push(
-      setTimeout(() => {
-        setActiveField(null)
-        setIsBooting(false)
+
+    const startTime = performance.now()
+    const tick = setInterval(() => {
+      const elapsed = performance.now() - startTime
+      if (elapsed >= 4150) {
+        clearInterval(tick)
+        revealIntervalRef.current = null
         try {
           typingAudio.pause()
           typingAudio.currentTime = 0
         } catch {}
-      }, 4150)
-    )
+        applyFinalTexts()
+        return
+      }
+
+      const nextTexts = { ...initialTexts }
+      let currentTyping: TypingField = null
+
+      for (const item of BOOT_SCHEDULE) {
+        const target = FINAL_TEXTS[item.key]
+        if (elapsed < item.start) {
+          nextTexts[item.key] = initialTexts[item.key]
+          continue
+        }
+
+        if (item.mode === 'scramble') {
+          const progress = Math.min(1, (elapsed - item.start) / item.duration)
+          if (progress >= 1) {
+            nextTexts[item.key] = target
+          } else {
+            const revealed = Math.floor(progress * target.length)
+            let s = ''
+            for (let i = 0; i < target.length; i++) {
+              s += i < revealed ? target[i] : scrambleChar()
+            }
+            nextTexts[item.key] = s
+          }
+        } else {
+          const chars = Math.floor((elapsed - item.start) / item.speed) + 1
+          if (chars >= target.length) {
+            nextTexts[item.key] = target
+          } else {
+            nextTexts[item.key] = target.slice(0, chars)
+            currentTyping = item.key
+          }
+        }
+      }
+
+      setTexts(nextTexts)
+      setActiveField(currentTyping)
+    }, 35)
+    revealIntervalRef.current = tick
 
     return () => {
       timers.forEach(clearTimeout)
-      intervals.forEach(clearInterval)
+      clearInterval(tick)
       revealTimersRef.current = []
-      revealIntervalsRef.current = []
+      revealIntervalRef.current = null
       try {
         if (typingAudioRef.current) {
           typingAudioRef.current.pause()
@@ -350,6 +336,8 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
     const bgSrc = '/assets/members/060/mixkit-radio-waves-glitch-white-noise-1041.mp3'
     const bgA = new Audio(bgSrc)
     const bgB = new Audio(bgSrc)
+    bgA.preload = 'none'
+    bgB.preload = 'none'
     bgAudioARef.current = bgA
     bgAudioBRef.current = bgB
     bgA.volume = 0
@@ -454,7 +442,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
           sizes="100vw"
           className="absolute inset-0 object-cover"
         />
-        <div className="absolute inset-0 bg-[#060e1a]/70 backdrop-blur-sm" />
+        <div className="absolute inset-0 bg-[#060e1a]/75" />
         <div
           className="noise-layer absolute inset-0"
           style={{
@@ -507,7 +495,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
               style={{
                 background:
                   'repeating-linear-gradient(0deg, transparent, transparent 1px, rgba(255,255,255,0.12) 1px, rgba(255,255,255,0.12) 2px)',
-                animation: 'vhs-noise 0.03s steps(4) infinite'
+                animation: 'vhs-noise 0.04s steps(4) infinite'
               }}
             />
             <div
@@ -529,21 +517,8 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
               className="vhs-track-3 absolute right-0 left-0 h-[7px]"
               style={{ background: 'rgba(255,255,255,0.5)' }}
             />
-            <div
-              className="vhs-track-4 absolute right-0 left-0 h-[3px]"
-              style={{ background: 'rgba(0,255,128,0.45)' }}
-            />
-            <div
-              className="vhs-track-5 absolute right-0 left-0 h-[6px]"
-              style={{ background: 'rgba(255,200,0,0.5)' }}
-            />
-            <div
-              className="vhs-track-6 absolute right-0 left-0 h-[4px]"
-              style={{ background: 'rgba(255,60,60,0.45)' }}
-            />
-            <div className="vhs-tint-r absolute inset-0" style={{ background: 'rgba(255,0,0,0.25)' }} />
-            <div className="vhs-tint-g absolute inset-0" style={{ background: 'rgba(0,255,0,0.18)' }} />
-            <div className="vhs-tint-b absolute inset-0" style={{ background: 'rgba(0,80,255,0.22)' }} />
+            <div className="vhs-tint-r absolute inset-0" style={{ background: 'rgba(255,0,0,0.22)' }} />
+            <div className="vhs-tint-b absolute inset-0" style={{ background: 'rgba(0,80,255,0.2)' }} />
             <div
               className="vhs-block-1 absolute"
               style={{ width: '120px', height: '60px', background: 'rgba(255,0,64,0.55)', top: '10%', left: '5%' }}
@@ -560,150 +535,6 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
               className="vhs-block-4 absolute"
               style={{ width: '75px', height: '75px', background: 'rgba(255,200,0,0.4)', top: '30%', left: '50%' }}
             />
-            <div
-              className="vhs-block-5 absolute"
-              style={{ width: '100px', height: '25px', background: 'rgba(255,0,200,0.45)', top: '70%', left: '35%' }}
-            />
-            <div
-              className="vhs-block-6 absolute"
-              style={{ width: '70px', height: '55px', background: 'rgba(0,200,255,0.4)', top: '15%', right: '20%' }}
-            />
-            <div
-              className="vhs-block-7 absolute"
-              style={{ width: '90px', height: '12px', background: 'rgba(255,100,0,0.3)', bottom: '40%', right: '5%' }}
-            />
-            <div
-              className="absolute"
-              style={{
-                width: '120px',
-                height: '60px',
-                background: 'rgba(0,255,200,0.25)',
-                top: '5%',
-                left: '30%',
-                animation: 'vhs-block-1-anim 0.08s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute"
-              style={{
-                width: '80px',
-                height: '80px',
-                background: 'rgba(255,0,200,0.3)',
-                top: '60%',
-                left: '10%',
-                animation: 'vhs-block-2-anim 0.07s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute"
-              style={{
-                width: '150px',
-                height: '25px',
-                background: 'rgba(200,0,255,0.35)',
-                bottom: '10%',
-                left: '40%',
-                animation: 'vhs-block-3-anim 0.06s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute"
-              style={{
-                width: '60px',
-                height: '100px',
-                background: 'rgba(255,255,0,0.2)',
-                top: '25%',
-                right: '5%',
-                animation: 'vhs-block-4-anim 0.09s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute"
-              style={{
-                width: '200px',
-                height: '15px',
-                background: 'rgba(0,200,255,0.4)',
-                top: '45%',
-                left: '0',
-                animation: 'vhs-block-5-anim 0.05s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute"
-              style={{
-                width: '100px',
-                height: '50px',
-                background: 'rgba(255,100,100,0.3)',
-                bottom: '30%',
-                right: '15%',
-                animation: 'vhs-block-6-anim 0.07s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute"
-              style={{
-                width: '70px',
-                height: '70px',
-                background: 'rgba(100,255,100,0.25)',
-                top: '70%',
-                left: '60%',
-                animation: 'vhs-block-7-anim 0.08s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute"
-              style={{
-                width: '180px',
-                height: '20px',
-                background: 'rgba(255,150,0,0.35)',
-                top: '15%',
-                left: '15%',
-                animation: 'vhs-block-1-anim 0.06s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute"
-              style={{
-                width: '90px',
-                height: '40px',
-                background: 'rgba(0,100,255,0.3)',
-                bottom: '50%',
-                left: '25%',
-                animation: 'vhs-block-2-anim 0.09s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute"
-              style={{
-                width: '140px',
-                height: '30px',
-                background: 'rgba(255,0,100,0.4)',
-                top: '35%',
-                right: '10%',
-                animation: 'vhs-block-3-anim 0.05s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute"
-              style={{
-                width: '55px',
-                height: '55px',
-                background: 'rgba(0,255,100,0.3)',
-                bottom: '20%',
-                left: '55%',
-                animation: 'vhs-block-4-anim 0.07s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute"
-              style={{
-                width: '110px',
-                height: '18px',
-                background: 'rgba(200,200,0,0.35)',
-                top: '80%',
-                left: '5%',
-                animation: 'vhs-block-5-anim 0.08s steps(1) infinite'
-              }}
-            />
             <div className="vhs-pixel-1 absolute h-3 w-3" style={{ background: '#ff0080', top: '8%', left: '18%' }} />
             <div className="vhs-pixel-2 absolute h-2 w-2" style={{ background: '#00e5ff', top: '60%', left: '68%' }} />
             <div
@@ -711,125 +542,6 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
               style={{ background: '#ff4040', bottom: '15%', left: '38%' }}
             />
             <div className="vhs-pixel-4 absolute h-3 w-2" style={{ background: '#00ff80', top: '38%', left: '12%' }} />
-            <div
-              className="vhs-pixel-5 absolute h-2 w-3"
-              style={{ background: '#ffaa00', bottom: '30%', right: '18%' }}
-            />
-            <div className="vhs-pixel-6 absolute h-2 w-2" style={{ background: '#ff00ff', top: '25%', left: '60%' }} />
-            <div
-              className="vhs-pixel-7 absolute h-3 w-3"
-              style={{ background: '#0080ff', bottom: '45%', left: '75%' }}
-            />
-            <div className="vhs-pixel-8 absolute h-4 w-2" style={{ background: '#ff6040', top: '50%', left: '30%' }} />
-            <div
-              className="vhs-pixel-9 absolute h-2 w-4"
-              style={{ background: '#40ff80', bottom: '10%', right: '30%' }}
-            />
-            <div className="vhs-pixel-10 absolute h-2 w-2" style={{ background: '#ffff00', top: '75%', left: '55%' }} />
-            <div
-              className="vhs-pixel-11 absolute h-2 w-3"
-              style={{ background: '#00ffff', top: '20%', right: '10%' }}
-            />
-            <div
-              className="vhs-pixel-12 absolute h-3 w-2"
-              style={{ background: '#ff2020', bottom: '25%', left: '10%' }}
-            />
-            <div
-              className="absolute h-5 w-5"
-              style={{
-                background: '#ff00ff',
-                top: '12%',
-                left: '45%',
-                animation: 'vhs-pixel-1-anim 0.04s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute h-4 w-4"
-              style={{
-                background: '#00ffcc',
-                top: '55%',
-                right: '20%',
-                animation: 'vhs-pixel-2-anim 0.05s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute h-3 w-6"
-              style={{
-                background: '#ff3300',
-                bottom: '35%',
-                left: '20%',
-                animation: 'vhs-pixel-3-anim 0.04s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute h-6 w-3"
-              style={{
-                background: '#3300ff',
-                top: '40%',
-                left: '70%',
-                animation: 'vhs-pixel-4-anim 0.06s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute h-5 w-5"
-              style={{
-                background: '#00ff33',
-                bottom: '15%',
-                right: '35%',
-                animation: 'vhs-pixel-5-anim 0.05s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute h-3 w-4"
-              style={{
-                background: '#ffff33',
-                top: '65%',
-                left: '40%',
-                animation: 'vhs-pixel-6-anim 0.04s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute h-4 w-3"
-              style={{
-                background: '#ff33ff',
-                top: '30%',
-                left: '5%',
-                animation: 'vhs-pixel-7-anim 0.05s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute h-2 w-5"
-              style={{
-                background: '#33ffff',
-                bottom: '40%',
-                right: '10%',
-                animation: 'vhs-pixel-8-anim 0.06s steps(1) infinite'
-              }}
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(255,0,128,0.15) 3px, rgba(255,0,128,0.15) 6px)',
-                animation: 'vhs-noise 0.03s steps(6) infinite'
-              }}
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'repeating-linear-gradient(90deg, transparent, transparent 4px, rgba(0,229,255,0.1) 4px, rgba(0,229,255,0.1) 8px)',
-                animation: 'vhs-noise 0.04s steps(5) infinite'
-              }}
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(255,0,0,0.15) 0%, transparent 20%, rgba(0,255,0,0.1) 40%, transparent 60%, rgba(0,0,255,0.15) 80%, transparent 100%)',
-                animation: 'vhs-tint-r-anim 0.06s steps(1) infinite'
-              }}
-            />
             <div
               className="absolute top-3 left-3 font-mono text-[10px] tracking-wider"
               style={{
@@ -999,22 +711,25 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
                 }}
               />
             </div>
-            <div
-              className="flex items-center justify-center"
-              style={{
-                opacity: imageFlipped ? 1 : 0,
-                position: imageFlipped ? 'relative' : 'absolute',
-                inset: 0,
-                background: '#0a1628'
-              }}
-            >
-              <img
-                src="https://preview.redd.it/svg-formatted-logo-for-navi-v0-rkwxximk4s0e1.png?width=743&format=png&auto=webp&s=07c9719ea424cb691f6979e7f8f9457b2cefc270"
-                alt="NAVI"
-                className="h-120 w-full object-contain"
-                style={{ filter: 'drop-shadow(0 0 15px rgba(0,229,255,0.5))' }}
-              />
-            </div>
+            {(imageFlipped || imageTransitioning) && (
+              <div
+                className="flex items-center justify-center"
+                style={{
+                  opacity: imageFlipped ? 1 : 0,
+                  position: imageFlipped ? 'relative' : 'absolute',
+                  inset: 0,
+                  background: '#0a1628'
+                }}
+              >
+                <img
+                  src="https://preview.redd.it/svg-formatted-logo-for-navi-v0-rkwxximk4s0e1.png?width=743&format=png&auto=webp&s=07c9719ea424cb691f6979e7f8f9457b2cefc270"
+                  alt="NAVI"
+                  loading="lazy"
+                  className="h-120 w-full object-contain"
+                  style={{ filter: 'drop-shadow(0 0 15px rgba(0,229,255,0.5))' }}
+                />
+              </div>
+            )}
           </div>
           {imageTransitioning && (
             <div
@@ -1105,11 +820,11 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
         <div className="relative z-10 pr-10">
           {/* UBAH NAMA ANDA */}
           <h2 className="glitch-text text-2xl font-black" style={{ color: '#00e5ff' }}>
-            {nameText}
+            {texts.name}
           </h2>
           {/* UBAH NRP DAN ASAL */}
           <p className="mt-1 text-sm font-semibold" style={{ color: '#7ab8c8' }}>
-            {nrpText} - Buleleng
+            {texts.nrp} - Buleleng
           </p>
         </div>
 
@@ -1139,7 +854,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
           >
             {/* UBAH HOBI KAMU */}
             <p className="glitch-text text-xs tracking-wide uppercase" style={{ color: '#00e5ff' }}>
-              {hobiTitle}
+              {texts.hobiTitle}
             </p>
             <ul className="mt-2 list-inside list-disc" style={{ color: '#c8f0f8' }}>
               <li>
@@ -1150,19 +865,19 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
                   className="highlight-link"
                   style={{ color: '#00e5ff' }}
                 >
-                  <b>{hobi1Text}</b>
+                  <b>{texts.hobi1}</b>
                 </a>
               </li>
               <li>
-                {hobi2Text}
+                {texts.hobi2}
                 {activeField === 'hobi2' && <span className="terminal-cursor">█</span>}
               </li>
               <li>
-                {hobi3Text}
+                {texts.hobi3}
                 {activeField === 'hobi3' && <span className="terminal-cursor">█</span>}
               </li>
               <li>
-                {hobi4Text}
+                {texts.hobi4}
                 {activeField === 'hobi4' && <span className="terminal-cursor">█</span>}
               </li>
             </ul>
@@ -1181,10 +896,10 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
           >
             {/* UBAH FUNFACT KAMU */}
             <p className="glitch-text text-xs tracking-wide uppercase" style={{ color: '#0099ff' }}>
-              {funFactTitle}
+              {texts.funFactTitle}
             </p>
             <p className="mt-2" style={{ color: '#c8f0f8' }}>
-              {funFactText}
+              {texts.funFact}
               {activeField === 'funFact' && <span className="terminal-cursor">█</span>}
               <br />
               <br />I use{' '}
@@ -1195,7 +910,7 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
                 className="highlight-link"
                 style={{ color: '#00e5ff' }}
               >
-                <b>{archText}</b>
+                <b>{texts.arch}</b>
               </a>{' '}
               BTW!
             </p>
@@ -1219,10 +934,10 @@ const MemberPopup = ({ isOpen, onClose }: MemberPopupProps) => {
         >
           {/* UBAH LAGU FAVORIT KAMU */}
           <p className="glitch-text text-xs font-bold tracking-wide uppercase" style={{ color: '#00e5ff' }}>
-            {laguTitle}
+            {texts.laguTitle}
           </p>
           <p className="my-2 text-sm font-semibold" style={{ color: '#c8f0f8' }}>
-            {laguText}
+            {texts.lagu}
             {activeField === 'lagu' && <span className="terminal-cursor">█</span>}
           </p>
 
