@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react'
 
+import dynamic from 'next/dynamic'
 import Image from 'next/image'
 
 import Instagram from '@/components/atoms/button/InstagramButtonLink'
@@ -9,8 +10,9 @@ import LinkedInButtonLink from '@/components/atoms/button/LinkedInButtonLink'
 
 import DiscordEffect from '@/assets/images/members/discord-effect.svg'
 
-import MemberPopup from './MemberPopup'
-import ProfileImage from './image.png'
+import ProfileImage from './image.webp'
+
+const MemberPopup = dynamic(() => import('./MemberPopup'), { ssr: false })
 
 const CardMember = () => {
   const [isPopupOpen, setIsPopupOpen] = useState(false)
@@ -63,7 +65,7 @@ const CardMember = () => {
           </div>
         </div>
       </div>
-      <MemberPopup isOpen={isPopupOpen} onClose={() => setIsPopupOpen(false)} />
+      {isPopupOpen && <MemberPopup isOpen={isPopupOpen} onClose={() => setIsPopupOpen(false)} />}
     </>
   )
 }
